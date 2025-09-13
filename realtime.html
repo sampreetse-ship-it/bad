@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Badminton Leaderboard (Realtime)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Firebase App (the core Firebase SDK) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f4f8fb;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      max-width: 850px;
+      margin: 40px auto;
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 2px 16px rgba(79,140,255,0.10);
+      padding: 32px 24px 24px 24px;
+    }
+    h2 {
+      text-align: center;
+      margin-bottom: 30px;
+      color: #2d3a4b;
+      letter-spacing: 1px;
+    }
+    .tabs {
+      display: flex;
+      border-bottom: 2px solid #e0e3e8;
+      margin-bottom: 25px;
+    }
+    .tab {
+      flex: 1;
+      text-align: center;
+      padding: 14px 0;
+      cursor: pointer;
+      font-weight: 500;
+      color: #7a869a;
+      border-bottom: 3px solid transparent;
+      transition: color 0.2s, border-bottom 0.2s;
+      letter-spacing: 0.5px;
+    }
+    .tab.active {
+      color: #2563eb;
+      border-bottom: 3px solid #2563eb;
+      background: #f0f6ff;
+    }
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.3s;
+    }
+    .tab-content.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    .card {
+      background: #f0f6ff;
+      border-radius: 10px;
+      padding: 22px 18px 18px 18px;
+      margin-bottom: 22px;
+      box-shadow: 0 1px 7px rgba(79,140,255,0.06);
+    }
+    .form-group {
+      margin-bottom: 18px;
+    }
+    .form-label {
+      font-weight: 500;
+      margin-bottom: 7px;
+      display: block;
+      color: #2d3a4b;
+    }
+    select, input[type="text"] {
+      padding: 7px 10px;
+      border-radius: 5px;
+      border: 1px solid #b6c7e3;
+      font-size: 15px;
+      margin-right: 12px;
+      margin-bottom: 6px;
+      min-width: 110px;
+      background: #fff;
+      transition: border 0.18s;
+    }
+    select:focus, input[type="text"]:focus {
+      outline: none;
+      border: 1.5px solid #2563eb;
+    }
+    .winner-radio label {
+      margin-right: 18px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .winner-radio input[type="radio"] {
+      accent-color: #2563eb;
+      margin-right: 4px;
+    }
+    button, .btn {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      padding: 8px 22px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      margin-right: 8px;
+      margin-top: 5px;
+      transition: background 0.18s;
+    }
+    button[disabled], .btn[disabled] {
+      background: #b4c9f1;
+      cursor: not-allowed;
+    }
+    .btn-secondary {
+      background: #e0e3e8;
+      color: #2d3a4b;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+      background: #f9fbfd;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(79,140,255,0.04);
+    }
+    th, td {
+      padding: 10px 8px;
+      text-align: left;
+    }
+    th {
+      background: #e9f0fb;
+      color: #2d3a4b;
+      font-weight: 600;
+    }
+    tr:nth-child(even) td {
+      background: #f3f7ff;
+    }
+    .actions button {
+      margin-right: 5px;
+      padding: 5px 12px;
+      font-size: 13px;
+    }
+    .add-player-form {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .add-player-form input[type="text"] {
+      flex: 1;
+      margin-bottom: 0;
+    }
+    .player-list {
+      margin-bottom: 10px;
+      color: #2563eb;
+      font-size: 15px;
+    }
+    .ratio-bar {
+      display: inline-block;
+      height: 12px;
+      border-radius: 6px;
+      background: #e0e3e8;
+      width: 80px;
+      vertical-align: middle;
+      margin-right: 7px;
+      position: relative;
+      top: 2px;
+    }
+    .ratio-bar-inner {
+      display: inline-block;
+      height: 100%;
+      border-radius: 6px;
+      background: #2563eb;
+      vertical-align: middle;
+    }
+    @media (max-width: 600px) {
+      .container { padding: 12px 4px 18px 4px; }
+      th, td { font-size: 13px; padding: 7px 4px; }
+      .tab { font-size: 14px; padding: 10px 0; }
+      button, .btn { font-size: 13px; padding: 7px 12px; }
+      .card { padding: 13px 6px 12px 6px; }
+      select, input[type="text"] { min-width: 80px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Badminton Leaderboard</h2>
+    <div class="tabs">
+      <div class="tab active" data-tab="add">Add/Edit Match</div>
+      <div class="tab" data-tab="leaderboard">Leaderboard</div>
+      <div class="tab" data-tab="matches">Matches</div>
+      <div class="tab" data-tab="players">Players</div>
+    </div>
+
+    <!-- Add/Edit Match Tab -->
+    <div class="tab-content active" id="tab-add">
+      <div class="card">
+        <form id="match-form" autocomplete="off">
+          <div class="form-group">
+            <div class="form-label">Team 1:</div>
+            <select id="team1-player1"></select>
+            <select id="team1-player2"></select>
+          </div>
+          <div class="form-group">
+            <div class="form-label">Team 2:</div>
+            <select id="team2-player1"></select>
+            <select id="team2-player2"></select>
+          </div>
+          <div class="form-group winner-radio">
+            <div class="form-label">Winner:</div>
+            <label><input type="radio" name="winner" value="team1" checked> Team 1</label>
+            <label><input type="radio" name="winner" value="team2"> Team 2</label>
+          </div>
+          <button type="submit" id="submit-btn">Add Match</button>
+          <button type="button" class="btn btn-secondary" id="cancel-edit" style="display:none;">Cancel</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Leaderboard Tab -->
+    <div class="tab-content" id="tab-leaderboard">
+      <div class="card">
+        <table id="leaderboard">
+          <thead>
+            <tr>
+              <th>Player</th>
+              <th>Played</th>
+              <th>Wins</th>
+              <th>Losses</th>
+              <th>Win Ratio</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Matches Tab -->
+    <div class="tab-content" id="tab-matches">
+      <div class="card">
+        <table id="matches-table">
+          <thead>
+            <tr>
+              <th>Team 1</th>
+              <th>Team 2</th>
+              <th>Winner</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Players Tab -->
+    <div class="tab-content" id="tab-players">
+      <div class="card">
+        <form class="add-player-form" id="add-player-form" autocomplete="off">
+          <input type="text" id="new-player-name" placeholder="Enter new player name" required maxlength="20">
+          <button type="submit" class="btn">Add Player</button>
+        </form>
+        <div class="player-list" id="player-list"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ==== 1. FIREBASE CONFIGURATION ==== */
+const firebaseConfig = {
+  apiKey: "AIzaSyDzEuDI6lm4IeVkUvYLoYncWPPaYb4PxjM",
+  authDomain: "badminton-leaderboard.firebaseapp.com",
+  projectId: "badminton-leaderboard",
+  storageBucket: "badminton-leaderboard.firebasestorage.app",
+  messagingSenderId: "560740604917",
+  appId: "1:560740604917:web:886ccc92120d6c63069ebc",
+  measurementId: "G-Q3HQ8DR9GJ"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+/* ==== 2. APP LOGIC ==== */
+let players = [];
+let matches = [];
+let editMatchId = null;
+
+// --- Tabs logic ---
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', function() {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+// --- Player Management ---
+function renderPlayerList() {
+  const div = document.getElementById('player-list');
+  div.innerHTML = `<b>Players:</b> ${players.map(p => `<span style="margin-right:8px;">${p}</span>`).join('')}`;
+}
+document.getElementById('add-player-form').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  const name = document.getElementById('new-player-name').value.trim();
+  if (!name) return;
+  if (players.includes(name)) {
+    alert("Player already exists!");
+    return;
+  }
+  await db.collection('players').add({ name });
+  document.getElementById('new-player-name').value = '';
+});
+
+// --- Dropdowns for player selection ---
+function renderPlayerDropdowns() {
+  const selects = [
+    document.getElementById('team1-player1'),
+    document.getElementById('team1-player2'),
+    document.getElementById('team2-player1'),
+    document.getElementById('team2-player2')
+  ];
+  selects.forEach(sel => {
+    sel.innerHTML = `<option value="">Select</option>` +
+      players.map(p => `<option value="${p}">${p}</option>`).join('');
+  });
+}
+function getSelectedPlayers() {
+  return [
+    document.getElementById('team1-player1').value,
+    document.getElementById('team1-player2').value,
+    document.getElementById('team2-player1').value,
+    document.getElementById('team2-player2').value
+  ];
+}
+function updateDropdownDisabling() {
+  const [t1p1, t1p2, t2p1, t2p2] = getSelectedPlayers();
+  const selects = [
+    document.getElementById('team1-player1'),
+    document.getElementById('team1-player2'),
+    document.getElementById('team2-player1'),
+    document.getElementById('team2-player2')
+  ];
+  selects.forEach((sel, idx) => {
+    const selected = getSelectedPlayers();
+    const others = selected.filter((_, i) => i !== idx);
+    Array.from(sel.options).forEach(opt => {
+      if (opt.value === "") {
+        opt.disabled = false;
+      } else {
+        opt.disabled = others.includes(opt.value);
+      }
+    });
+  });
+}
+document.querySelectorAll('#team1-player1, #team1-player2, #team2-player1, #team2-player2').forEach(sel => {
+  sel.addEventListener('change', updateDropdownDisabling);
+});
+
+// --- Match Form ---
+function clearMatchForm() {
+  document.getElementById('team1-player1').value = "";
+  document.getElementById('team1-player2').value = "";
+  document.getElementById('team2-player1').value = "";
+  document.getElementById('team2-player2').value = "";
+  document.querySelector('input[name="winner"][value="team1"]').checked = true;
+  editMatchId = null;
+  document.getElementById('submit-btn').textContent = "Add Match";
+  document.getElementById('cancel-edit').style.display = "none";
+  updateDropdownDisabling();
+}
+document.getElementById('cancel-edit').addEventListener('click', function() {
+  clearMatchForm();
+});
+document.getElementById('match-form').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  const t1p1 = document.getElementById('team1-player1').value;
+  const t1p2 = document.getElementById('team1-player2').value;
+  const t2p1 = document.getElementById('team2-player1').value;
+  const t2p2 = document.getElementById('team2-player2').value;
+  const winner = document.querySelector('input[name="winner"]:checked').value;
+  if (!t1p1 || !t1p2 || !t2p1 || !t2p2) {
+    alert("Please select all players.");
+    return;
+  }
+  if (new Set([t1p1, t1p2, t2p1, t2p2]).size < 4) {
+    alert("Each player can only play once per match.");
+    return;
+  }
+  const match = {
+    team1: [t1p1, t1p2],
+    team2: [t2p1, t2p2],
+    winner,
+    created: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  if (editMatchId) {
+    await db.collection('matches').doc(editMatchId).set(match);
+  } else {
+    await db.collection('matches').add(match);
+  }
+  clearMatchForm();
+});
+
+// --- Leaderboard ---
+function calculateStats() {
+  const stats = {};
+  players.forEach(p => stats[p] = {played: 0, wins: 0, losses: 0});
+  matches.forEach(match => {
+    match.team1.forEach(p => stats[p] && stats[p].played++);
+    match.team2.forEach(p => stats[p] && stats[p].played++);
+    if (match.winner === "team1") {
+      match.team1.forEach(p => stats[p] && stats[p].wins++);
+      match.team2.forEach(p => stats[p] && stats[p].losses++);
+    } else {
+      match.team2.forEach(p => stats[p] && stats[p].wins++);
+      match.team1.forEach(p => stats[p] && stats[p].losses++);
+    }
+  });
+  return stats;
+}
+function renderLeaderboard() {
+  const stats = calculateStats();
+  const tbody = document.querySelector('#leaderboard tbody');
+  tbody.innerHTML = '';
+  players.forEach(p => {
+    const s = stats[p];
+    const ratio = s.played ? (s.wins / s.played * 100).toFixed(1) : "0.0";
+    const barWidth = s.played ? Math.round((s.wins / s.played) * 80) : 0;
+    const bar = `<span class="ratio-bar"><span class="ratio-bar-inner" style="width:${barWidth}px"></span></span>`;
+    tbody.innerHTML += `
+      <tr>
+        <td>${p}</td>
+        <td>${s.played}</td>
+        <td style="color:#2563eb;font-weight:600;">${s.wins}</td>
+        <td style="color:#e53e3e;">${s.losses}</td>
+        <td>${bar} ${ratio}%</td>
+      </tr>
+    `;
+  });
+}
+
+// --- Matches Table ---
+function renderMatches() {
+  const tbody = document.querySelector('#matches-table tbody');
+  tbody.innerHTML = '';
+  matches.forEach(match => {
+    const winnerNames = match.winner === "team1" ? match.team1.join(', ') : match.team2.join(', ');
+    tbody.innerHTML += `
+      <tr>
+        <td>${match.team1.join(', ')}</td>
+        <td>${match.team2.join(', ')}</td>
+        <td style="color:#2563eb;font-weight:600">${winnerNames}</td>
+        <td class="actions">
+          <button class="btn btn-secondary" onclick="editMatch('${match.id}')">Edit</button>
+          <button class="btn btn-secondary" onclick="deleteMatch('${match.id}')">Delete</button>
+        </td>
+      </tr>
+    `;
+  });
+}
+window.editMatch = function(id) {
+  const match = matches.find(m => m.id === id);
+  if (!match) return;
+  document.getElementById('team1-player1').value = match.team1[0];
+  document.getElementById('team1-player2').value = match.team1[1];
+  document.getElementById('team2-player1').value = match.team2[0];
+  document.getElementById('team2-player2').value = match.team2[1];
+  document.querySelector(`input[name="winner"][value="${match.winner}"]`).checked = true;
+  editMatchId = id;
+  document.getElementById('submit-btn').textContent = "Update Match";
+  document.getElementById('cancel-edit').style.display = "";
+  updateDropdownDisabling();
+  // Switch to Add/Edit tab
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector('.tab[data-tab="add"]').classList.add('active');
+  document.getElementById('tab-add').classList.add('active');
+};
+window.deleteMatch = async function(id) {
+  await db.collection('matches').doc(id).delete();
+  if (editMatchId === id) clearMatchForm();
+  updateDropdownDisabling();
+};
+
+// --- Initialization: Real-time listeners ---
+function init() {
+  // Players
+  db.collection('players').orderBy('name').onSnapshot(snapshot => {
+    players = snapshot.docs.map(doc => doc.data().name);
+    renderPlayerList();
+    renderPlayerDropdowns();
+    renderLeaderboard();
+    updateDropdownDisabling();
+  });
+  // Matches
+  db.collection('matches').orderBy('created').onSnapshot(snapshot => {
+    matches = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    renderLeaderboard();
+    renderMatches();
+  });
+  clearMatchForm();
+  updateDropdownDisabling();
+}
+init();
+</script>
+</body>
+</html>
